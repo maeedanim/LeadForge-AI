@@ -11,7 +11,7 @@ import {
   LeadAnalysisStatus,
   LeadCategory,
   LeadStatus,
-} from '../enums/lead.enums';
+} from '../modules/leads/enums/lead.enums';
 
 @Entity({ name: 'leads' })
 @Index('IDX_leads_status_category', ['status', 'category'])

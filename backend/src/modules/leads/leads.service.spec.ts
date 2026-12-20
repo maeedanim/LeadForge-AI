@@ -5,7 +5,7 @@ import {
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DataSource, EntityManager, QueryFailedError } from 'typeorm';
 
-import { Lead } from './entities/lead.entity';
+import { Lead } from '../../entities/lead.entity';
 import {
   LeadAnalysisStatus,
   LeadCategory,

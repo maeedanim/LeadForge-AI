@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 
-import { LeadAnalysis } from '../entities/lead-analysis.entity';
+import { LeadAnalysis } from '../../../entities/lead-analysis.entity';
 import { AnalysisStatus } from '../enums/analysis-status.enum';
 import { LeadCategory } from '../../leads/enums/lead.enums';
 

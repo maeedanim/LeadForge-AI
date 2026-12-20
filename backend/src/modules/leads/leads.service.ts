@@ -4,9 +4,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { DataSource, QueryFailedError } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  QueryFailedError,
+} from 'typeorm';
 
-import { Lead } from './entities/lead.entity';
+import { Lead } from '../../entities/lead.entity';
 import {
   LeadAnalysisStatus,
   LeadCategory,
@@ -213,6 +217,59 @@ export class LeadsService {
       'Analysis is already pending for this lead',
     );
   }
+
+
+  async requestAnalysis(id: string): Promise<Lead> {
+    const lead = await this.claimAnalysis(id);
+
+    // Emit only after the atomic claim succeeds.
+    this.emitAnalysisRequested(lead.id);
+
+    return lead;
+  }
+
+
+  async completeAnalysis(
+  id: string,
+  category: LeadCategory,
+  manager: EntityManager,
+): Promise<Lead> {
+  const lead = await this.leadRepository.findByIdForUpdate(
+    id,
+    manager,
+  );
+
+  if (!lead) {
+    throw new NotFoundException(`Lead with ID ${id} was not found`);
+  }
+
+  lead.category = category;
+  lead.analysisStatus = LeadAnalysisStatus.COMPLETED;
+  lead.analysisStartedAt = null;
+
+  return this.leadRepository.save(lead, manager);
+}
+
+
+
+async failAnalysis(
+  id: string,
+  manager: EntityManager,
+): Promise<Lead> {
+  const lead = await this.leadRepository.findByIdForUpdate(
+    id,
+    manager,
+  );
+
+  if (!lead) {
+    throw new NotFoundException(`Lead with ID ${id} was not found`);
+  }
+
+  lead.analysisStatus = LeadAnalysisStatus.FAILED;
+  lead.analysisStartedAt = null;
+
+  return this.leadRepository.save(lead, manager);
+}
 
   private emitAnalysisRequested(leadId: string): void {
     const event: LeadAnalysisRequestedEvent = { leadId };

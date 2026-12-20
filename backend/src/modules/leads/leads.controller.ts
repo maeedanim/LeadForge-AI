@@ -23,7 +23,7 @@ import { CreateLeadDto } from './dto/create-lead.dto';
 import { ListLeadsQueryDto } from './dto/list-leads-query.dto';
 import { UpdateLeadStatusDto } from './dto/update-lead-status.dto';
 import { UpdateLeadDto } from './dto/update-lead.dto';
-import { Lead } from './entities/lead.entity';
+import { Lead } from '../../entities/lead.entity';
 import { LeadsService } from './leads.service';
 
 @ApiTags('Leads')

@@ -8,9 +8,9 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import { Lead } from '../../leads/entities/lead.entity';
-import { LeadCategory } from '../../leads/enums/lead.enums';
-import { AnalysisStatus } from '../enums/analysis-status.enum';
+import { Lead } from '../entities/lead.entity';
+import { LeadCategory } from '../modules/leads/enums/lead.enums';
+import { AnalysisStatus } from '../modules/analysis/enums/analysis-status.enum';
 
 @Entity({ name: 'lead_analyses' })
 @Index('IDX_lead_analyses_lead_id', ['leadId'])

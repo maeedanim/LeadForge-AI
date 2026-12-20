@@ -10,6 +10,7 @@ import { LeadsModule } from './modules/leads/leads.module';
 import appConfig from './config/app.config';
 import aiConfig from './config/ai.config';
 import emailConfig from './config/email.config';
+import { AnalysisModule } from './modules/analysis/analysis.module';
 import { envValidationSchema } from './config/env.validation';
 import { createDatabaseOptions } from './config/database.config';
 import { AiModule } from './modules/ai/ai.module';
@@ -35,6 +36,7 @@ import { AiModule } from './modules/ai/ai.module';
     ]),
     AiModule,
     LeadsModule,
+    AnalysisModule,
   ],
 
   providers: [

@@ -6,7 +6,7 @@ import {
   Repository,
 } from 'typeorm';
 
-import { Lead } from '../entities/lead.entity';
+import { Lead } from '../../../entities/lead.entity';
 import {
   LeadAnalysisStatus,
   LeadCategory,
