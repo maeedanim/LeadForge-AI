@@ -12,7 +12,7 @@ import aiConfig from './config/ai.config';
 import emailConfig from './config/email.config';
 import { envValidationSchema } from './config/env.validation';
 import { createDatabaseOptions } from './config/database.config';
-
+import { AiModule } from './modules/ai/ai.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -33,6 +33,7 @@ import { createDatabaseOptions } from './config/database.config';
         limit: 100,
       },
     ]),
+    AiModule,
     LeadsModule,
   ],
 
