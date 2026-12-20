@@ -1,15 +1,14 @@
 
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 
 import { AiService } from '../ai/ai.service';
 import { AiAnalysisResult } from '../ai/interfaces/ai-analysis-result.interface';
 import { Lead } from '../../entities/lead.entity';
-import {
-  LeadCategory,
-} from '../leads/enums/lead.enums';
+import { LeadCategory } from '../leads/enums/lead.enums';
 import { LeadsService } from '../leads/leads.service';
+import { NotificationsService } from '../notifications/services/notifications.service';
 
 import { LeadAnalysis } from '../../entities/lead-analysis.entity';
 import { AnalysisStatus } from './enums/analysis-status.enum';
@@ -20,6 +19,7 @@ import {
 
 @Injectable()
 export class AnalysisService {
+  private readonly logger = new Logger(AnalysisService.name);
   private readonly provider = 'gemini';
 
   constructor(
@@ -28,6 +28,7 @@ export class AnalysisService {
     private readonly aiService: AiService,
     private readonly analysisRepository: LeadAnalysisRepository,
     private readonly configService: ConfigService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async analyzeLead(leadId: string): Promise<LeadAnalysis> {
@@ -48,14 +49,11 @@ export class AnalysisService {
     return this.persistSuccessfulAnalysis(lead, result);
   }
 
-
   async findHistory(leadId: string): Promise<LeadAnalysis[]> {
-    // Ensure the lead exists before querying its analysis history.
     await this.leadsService.findById(leadId);
 
     return this.analysisRepository.findByLeadId(leadId);
   }
-
 
   private async persistSuccessfulAnalysis(
     lead: Lead,
@@ -75,8 +73,9 @@ export class AnalysisService {
       error: null,
     };
 
-    return this.dataSource.transaction(async (manager) => {
-      const analysis = await this.analysisRepository.create(
+    // First, persist the successful analysis and update the lead.
+    const analysis = await this.dataSource.transaction(async (manager) => {
+      const createdAnalysis = await this.analysisRepository.create(
         record,
         manager,
       );
@@ -87,11 +86,30 @@ export class AnalysisService {
         manager,
       );
 
-      return analysis;
+      return createdAnalysis;
     });
-  }
 
-  
+    // The transaction has committed at this point.
+    // Notification failure must not invalidate the successful analysis.
+    if (category === LeadCategory.HOT) {
+      try {
+        await this.notificationsService.notifyHotLead({
+          leadId: lead.id,
+          name: lead.name,
+          email: lead.email,
+          company: lead.company,
+          summary: result.summary,
+          recommendedAction: result.recommendedAction,
+        });
+      } catch {
+        this.logger.warn(
+          `HOT-lead notification could not be processed for lead ${lead.id}.`,
+        );
+      }
+    }
+
+    return analysis;
+  }
 
   private async persistFailedAnalysis(
     leadId: string,
@@ -121,22 +139,24 @@ export class AnalysisService {
   }
 
   private mapCategory(
-  category: AiAnalysisResult['category'],
-): LeadCategory {
-  switch (category) {
-    case 'HOT':
-      return LeadCategory.HOT;
+    category: AiAnalysisResult['category'],
+  ): LeadCategory {
+    switch (category) {
+      case 'HOT':
+        return LeadCategory.HOT;
 
-    case 'WARM':
-      return LeadCategory.WARM;
+      case 'WARM':
+        return LeadCategory.WARM;
 
-    case 'COLD':
-      return LeadCategory.COLD;
+      case 'COLD':
+        return LeadCategory.COLD;
 
-    default:
-      throw new Error(`Unsupported AI category: ${String(category)}`);
+      default:
+        throw new Error(
+          `Unsupported AI category: ${String(category)}`,
+        );
+    }
   }
-}
 
   private getModel(): string {
     return this.configService.get<string>('AI_MODEL') ?? 'unknown';

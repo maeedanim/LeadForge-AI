@@ -1,7 +1,7 @@
 
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-
+import { NotificationsModule } from '../notifications/notifications.module';
 import { AiModule } from '../ai/ai.module';
 import { LeadsModule } from '../leads/leads.module';
 import { AnalysisController } from '../../modules/analysis/analysis.controller';
@@ -14,6 +14,7 @@ import { AnalysisService } from './analysis.service';
   imports: [
     TypeOrmModule.forFeature([LeadAnalysis]),
     LeadsModule,
+    NotificationsModule,
     AiModule,
   ],
   providers: [
