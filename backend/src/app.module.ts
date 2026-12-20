@@ -6,7 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { resolve } from 'node:path';
-
+import { LeadsModule } from './modules/leads/leads.module';
 import appConfig from './config/app.config';
 import aiConfig from './config/ai.config';
 import emailConfig from './config/email.config';
@@ -33,6 +33,7 @@ import { createDatabaseOptions } from './config/database.config';
         limit: 100,
       },
     ]),
+    LeadsModule,
   ],
 
   providers: [
