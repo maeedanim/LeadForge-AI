@@ -12,8 +12,8 @@ export function createDatabaseOptions(
     username: env.DATABASE_USER,
     password: env.DATABASE_PASSWORD,
     database: env.DATABASE_NAME,
-
     entities: [
+      resolve(__dirname, '..', 'entities', '*{.entity.ts,.entity.js}'),
       resolve(
         __dirname,
         '..',
@@ -23,17 +23,9 @@ export function createDatabaseOptions(
         '*{.entity.ts,.entity.js}',
       ),
     ],
-
     migrations: [
-      resolve(
-        __dirname,
-        '..',
-        'database',
-        'migrations',
-        '*{.ts,.js}',
-      ),
+      resolve(__dirname, '..', 'database', 'migrations', '*{.ts,.js}'),
     ],
-
     synchronize: false,
     migrationsRun: false,
     logging: false,
