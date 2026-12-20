@@ -1,10 +1,45 @@
+
 import { Module } from '@nestjs/common';
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
+import { APP_GUARD } from '@nestjs/core';
+import { ConfigModule } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { EventEmitterModule } from '@nestjs/event-emitter';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { resolve } from 'node:path';
+
+import appConfig from './config/app.config';
+import aiConfig from './config/ai.config';
+import emailConfig from './config/email.config';
+import { envValidationSchema } from './config/env.validation';
+import { createDatabaseOptions } from './config/database.config';
 
 @Module({
-  imports: [],
-  controllers: [AppController],
-  providers: [AppService],
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: resolve(process.cwd(), '..', '.env'),
+      validationSchema: envValidationSchema,
+    }),
+
+    TypeOrmModule.forRootAsync({
+      useFactory: () => createDatabaseOptions(process.env),
+    }),
+
+    EventEmitterModule.forRoot(),
+
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60_000,
+        limit: 100,
+      },
+    ]),
+  ],
+
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+  ],
 })
 export class AppModule {}
