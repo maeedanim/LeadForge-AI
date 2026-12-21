@@ -10,6 +10,7 @@ interface LeadFiltersProps {
   search: string;
   status: LeadStatus | '';
   category: LeadCategory | '';
+  loading: boolean;
   onSearchChange: (value: string) => void;
   onStatusChange: (value: LeadStatus | '') => void;
   onCategoryChange: (value: LeadCategory | '') => void;
@@ -21,6 +22,7 @@ export function LeadFilters({
   search,
   status,
   category,
+  loading,
   onSearchChange,
   onStatusChange,
   onCategoryChange,
@@ -74,14 +76,19 @@ export function LeadFilters({
       </div>
 
       <div className="filter-actions">
-        <button type="submit" className="button button-primary">
-          Search
+        <button
+          type="submit"
+          className="button button-primary"
+          disabled={loading}
+        >
+          {loading ? 'Searching...' : 'Search'}
         </button>
 
         <button
           type="button"
           className="button button-secondary"
           onClick={onClear}
+          disabled={loading}
         >
           Clear
         </button>

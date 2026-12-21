@@ -3,6 +3,10 @@ import type { Lead } from '../api/types';
 
 interface LeadTableProps {
   leads: Lead[];
+  onView: (lead: Lead) => void;
+  onEdit: (lead: Lead) => void;
+  onDelete: (lead: Lead) => void;
+  deletingLeadId: string | null;
 }
 
 function formatDate(value: string): string {
@@ -17,73 +21,121 @@ function formatLabel(value: string): string {
   return value.charAt(0) + value.slice(1).toLowerCase();
 }
 
-export function LeadTable({ leads }: LeadTableProps) {
+export function LeadTable({
+  leads,
+  onView,
+  onEdit,
+  onDelete,
+  deletingLeadId,
+}: LeadTableProps) {
   if (leads.length === 0) {
     return (
       <div className="empty-state">
         <h3>No leads found</h3>
-        <p>Try changing your search or filters.</p>
+        <p>
+          No leads match your current search and filters. Try adjusting
+          your criteria or clear the filters to see all leads.
+        </p>
       </div>
     );
   }
 
   return (
     <div className="table-wrapper">
-      <table className="lead-table">
+      <table className="lead-table" aria-label="Lead management records">
         <thead>
           <tr>
-            <th>Lead</th>
-            <th>Company</th>
-            <th>Lead Status</th>
-            <th>AI Category</th>
-            <th>Analysis</th>
-            <th>Created</th>
+            <th scope="col">Lead</th>
+            <th scope="col">Company</th>
+            <th scope="col">Lead Status</th>
+            <th scope="col">AI Category</th>
+            <th scope="col">Analysis</th>
+            <th scope="col">Created</th>
+            <th scope="col">Actions</th>
           </tr>
         </thead>
 
         <tbody>
-          {leads.map((lead) => (
-            <tr key={lead.id}>
-              <td>
-                <div className="lead-identity">
-                  <strong>{lead.name}</strong>
-                  <span>{lead.email}</span>
-                </div>
-              </td>
+          {leads.map((lead) => {
+            const isDeleting = deletingLeadId === lead.id;
 
-              <td>{lead.company || '—'}</td>
+            return (
+              <tr key={lead.id}>
+                <td>
+                  <div className="lead-identity">
+                    <strong>{lead.name}</strong>
+                    <span>{lead.email}</span>
+                  </div>
+                </td>
 
-              <td>
-                <span
-                  className={`status-badge status-${lead.status.toLowerCase()}`}
-                >
-                  {formatLabel(lead.status)}
-                </span>
-              </td>
+                <td>{lead.company || '—'}</td>
 
-              <td>
-                {lead.category ? (
+                <td>
                   <span
-                    className={`category-badge category-${lead.category.toLowerCase()}`}
+                    className={`status-badge status-${lead.status.toLowerCase()}`}
                   >
-                    {formatLabel(lead.category)}
+                    {formatLabel(lead.status)}
                   </span>
-                ) : (
-                  <span className="muted-text">Not classified</span>
-                )}
-              </td>
+                </td>
 
-              <td>
-                <span
-                  className={`analysis-status analysis-${lead.analysisStatus.toLowerCase()}`}
-                >
-                  {formatLabel(lead.analysisStatus)}
-                </span>
-              </td>
+                <td>
+                  {lead.category ? (
+                    <span
+                      className={`category-badge category-${lead.category.toLowerCase()}`}
+                    >
+                      {formatLabel(lead.category)}
+                    </span>
+                  ) : (
+                    <span className="muted-text">Not classified</span>
+                  )}
+                </td>
 
-              <td>{formatDate(lead.createdAt)}</td>
-            </tr>
-          ))}
+                <td>
+                  <span
+                    className={`analysis-status analysis-${lead.analysisStatus.toLowerCase()}`}
+                  >
+                    {formatLabel(lead.analysisStatus)}
+                  </span>
+                </td>
+
+                <td>{formatDate(lead.createdAt)}</td>
+
+                <td>
+                  <div className="table-actions">
+                    <button
+                      type="button"
+                      className="table-action-button"
+                      onClick={() => onView(lead)}
+                      disabled={isDeleting}
+                      aria-label={`View ${lead.name}`}
+                    >
+                      View
+                    </button>
+
+                    <button
+                      type="button"
+                      className="table-action-button"
+                      onClick={() => onEdit(lead)}
+                      disabled={isDeleting}
+                      aria-label={`Edit ${lead.name}`}
+                    >
+                      Edit
+                    </button>
+
+                    <button
+                      type="button"
+                      className="table-action-button table-delete-button"
+                      onClick={() => onDelete(lead)}
+                      disabled={deletingLeadId !== null}
+                      aria-label={`Delete ${lead.name}`}
+                    >
+                      {isDeleting ? 'Deleting...' : 'Delete'}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
