@@ -1,4 +1,3 @@
-
 import * as Joi from 'joi';
 
 export const envValidationSchema = Joi.object({
@@ -20,23 +19,11 @@ export const envValidationSchema = Joi.object({
 
   AI_API_KEY: Joi.string().allow('').default(''),
   AI_MODEL: Joi.string().allow('').default(''),
-  AI_TIMEOUT_MS: Joi.number()
-    .integer()
-    .min(1000)
-    .max(120000)
-    .default(15000),
+  AI_TIMEOUT_MS: Joi.number().integer().min(1000).max(120000).default(15000),
 
   RESEND_API_KEY: Joi.string().allow('').default(''),
-  EMAIL_FROM: Joi.string()
-    .email()
-    .default('onboarding@resend.dev'),
-  SALES_NOTIFY_EMAIL: Joi.string()
-    .email()
-    .allow('')
-    .default(''),
+  EMAIL_FROM: Joi.string().email().default('onboarding@resend.dev'),
+  SALES_NOTIFY_EMAIL: Joi.string().email().allow('').default(''),
 
-  ANALYSIS_STALE_AFTER_SECONDS: Joi.number()
-    .integer()
-    .min(1)
-    .default(300),
+  ANALYSIS_STALE_AFTER_SECONDS: Joi.number().integer().min(1).default(300),
 }).unknown(true);

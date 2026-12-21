@@ -1,4 +1,3 @@
-
 export interface HotLeadNotificationInput {
   leadId: string;
   name: string;

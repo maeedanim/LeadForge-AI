@@ -1,4 +1,3 @@
-
 import { resolve } from 'node:path';
 import type { DataSourceOptions } from 'typeorm';
 

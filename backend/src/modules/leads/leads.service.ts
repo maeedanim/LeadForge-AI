@@ -4,11 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import {
-  DataSource,
-  EntityManager,
-  QueryFailedError,
-} from 'typeorm';
+import { DataSource, EntityManager, QueryFailedError } from 'typeorm';
 
 import { Lead } from '../../entities/lead.entity';
 import {
@@ -213,11 +209,8 @@ export class LeadsService {
       throw new NotFoundException(`Lead with ID ${id} was not found`);
     }
 
-    throw new ConflictException(
-      'Analysis is already pending for this lead',
-    );
+    throw new ConflictException('Analysis is already pending for this lead');
   }
-
 
   async requestAnalysis(id: string): Promise<Lead> {
     const lead = await this.claimAnalysis(id);
@@ -228,48 +221,36 @@ export class LeadsService {
     return lead;
   }
 
-
   async completeAnalysis(
-  id: string,
-  category: LeadCategory,
-  manager: EntityManager,
-): Promise<Lead> {
-  const lead = await this.leadRepository.findByIdForUpdate(
-    id,
-    manager,
-  );
+    id: string,
+    category: LeadCategory,
+    manager: EntityManager,
+  ): Promise<Lead> {
+    const lead = await this.leadRepository.findByIdForUpdate(id, manager);
 
-  if (!lead) {
-    throw new NotFoundException(`Lead with ID ${id} was not found`);
+    if (!lead) {
+      throw new NotFoundException(`Lead with ID ${id} was not found`);
+    }
+
+    lead.category = category;
+    lead.analysisStatus = LeadAnalysisStatus.COMPLETED;
+    lead.analysisStartedAt = null;
+
+    return this.leadRepository.save(lead, manager);
   }
 
-  lead.category = category;
-  lead.analysisStatus = LeadAnalysisStatus.COMPLETED;
-  lead.analysisStartedAt = null;
+  async failAnalysis(id: string, manager: EntityManager): Promise<Lead> {
+    const lead = await this.leadRepository.findByIdForUpdate(id, manager);
 
-  return this.leadRepository.save(lead, manager);
-}
+    if (!lead) {
+      throw new NotFoundException(`Lead with ID ${id} was not found`);
+    }
 
+    lead.analysisStatus = LeadAnalysisStatus.FAILED;
+    lead.analysisStartedAt = null;
 
-
-async failAnalysis(
-  id: string,
-  manager: EntityManager,
-): Promise<Lead> {
-  const lead = await this.leadRepository.findByIdForUpdate(
-    id,
-    manager,
-  );
-
-  if (!lead) {
-    throw new NotFoundException(`Lead with ID ${id} was not found`);
+    return this.leadRepository.save(lead, manager);
   }
-
-  lead.analysisStatus = LeadAnalysisStatus.FAILED;
-  lead.analysisStartedAt = null;
-
-  return this.leadRepository.save(lead, manager);
-}
 
   private emitAnalysisRequested(leadId: string): void {
     const event: LeadAnalysisRequestedEvent = { leadId };

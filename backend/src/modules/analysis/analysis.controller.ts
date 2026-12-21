@@ -1,4 +1,3 @@
-
 import {
   Controller,
   Get,
@@ -33,9 +32,7 @@ export class AnalysisController {
   @ApiOperation({ summary: 'Request AI analysis for a lead' })
   @ApiParam({ name: 'id', description: 'Lead UUID' })
   @ApiAcceptedResponse({ description: 'Analysis request accepted' })
-  async analyze(
-    @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<{
+  async analyze(@Param('id', ParseUUIDPipe) id: string): Promise<{
     message: string;
     leadId: string;
     analysisStatus: string;

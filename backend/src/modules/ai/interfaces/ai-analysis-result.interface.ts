@@ -1,4 +1,3 @@
-
 import { AiLeadCategory } from '../enums/ai-lead-category.enum';
 
 export interface AiAnalysisResult {

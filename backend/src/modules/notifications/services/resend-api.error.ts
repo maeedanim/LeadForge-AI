@@ -1,4 +1,3 @@
-
 export class ResendApiError extends Error {
   constructor(
     message: string,

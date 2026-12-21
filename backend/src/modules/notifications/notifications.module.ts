@@ -1,4 +1,3 @@
-
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
@@ -9,11 +8,7 @@ import { ResendEmailClient } from './services/resend-email.client';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Notification])],
-  providers: [
-    NotificationRepository,
-    ResendEmailClient,
-    NotificationsService,
-  ],
+  providers: [NotificationRepository, ResendEmailClient, NotificationsService],
   exports: [NotificationsService],
 })
 export class NotificationsModule {}

@@ -1,4 +1,3 @@
-
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
@@ -11,42 +10,25 @@ import { ResendApiError } from './resend-api.error';
 const RESEND_API_URL = 'https://api.resend.com/emails';
 const REQUEST_TIMEOUT_MS = 10_000;
 
-const RETRYABLE_STATUS_CODES = new Set([
-  408,
-  429,
-  500,
-  502,
-  503,
-  504,
-]);
+const RETRYABLE_STATUS_CODES = new Set([408, 429, 500, 502, 503, 504]);
 
 const MAX_RETRY_AFTER_MS = 30_000;
 
 @Injectable()
 export class ResendEmailClient {
-  constructor(
-    private readonly configService: ConfigService,
-  ) {}
+  constructor(private readonly configService: ConfigService) {}
 
-  async sendEmail(
-    request: ResendEmailRequest,
-  ): Promise<ResendEmailResponse> {
+  async sendEmail(request: ResendEmailRequest): Promise<ResendEmailResponse> {
     const apiKey = this.configService.get<string>('RESEND_API_KEY');
     const from = this.configService.get<string>('EMAIL_FROM');
 
     if (!apiKey || !from) {
-      throw new ResendApiError(
-        'Resend email configuration is missing.',
-        false,
-      );
+      throw new ResendApiError('Resend email configuration is missing.', false);
     }
 
     const controller = new AbortController();
 
-    const timeout = setTimeout(
-      () => controller.abort(),
-      REQUEST_TIMEOUT_MS,
-    );
+    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
     try {
       const response = await fetch(RESEND_API_URL, {
@@ -100,28 +82,17 @@ export class ResendEmailClient {
         throw error;
       }
 
-      if (
-        error instanceof Error &&
-        error.name === 'AbortError'
-      ) {
-        throw new ResendApiError(
-          'Resend request timed out.',
-          true,
-        );
+      if (error instanceof Error && error.name === 'AbortError') {
+        throw new ResendApiError('Resend request timed out.', true);
       }
 
-      throw new ResendApiError(
-        'Unable to communicate with Resend.',
-        true,
-      );
+      throw new ResendApiError('Unable to communicate with Resend.', true);
     } finally {
       clearTimeout(timeout);
     }
   }
 
-  private parseRetryAfter(
-    value: string | null,
-  ): number | null {
+  private parseRetryAfter(value: string | null): number | null {
     if (!value) {
       return null;
     }
@@ -129,10 +100,7 @@ export class ResendEmailClient {
     const seconds = Number(value);
 
     if (Number.isFinite(seconds) && seconds >= 0) {
-      return Math.min(
-        seconds * 1000,
-        MAX_RETRY_AFTER_MS,
-      );
+      return Math.min(seconds * 1000, MAX_RETRY_AFTER_MS);
     }
 
     const retryDate = Date.parse(value);
@@ -141,9 +109,6 @@ export class ResendEmailClient {
       return null;
     }
 
-    return Math.min(
-      Math.max(0, retryDate - Date.now()),
-      MAX_RETRY_AFTER_MS,
-    );
+    return Math.min(Math.max(0, retryDate - Date.now()), MAX_RETRY_AFTER_MS);
   }
 }

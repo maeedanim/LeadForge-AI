@@ -1,4 +1,3 @@
-
 import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 
@@ -11,9 +10,7 @@ import { AnalysisService } from '../analysis.service';
 export class AnalysisListener {
   private readonly logger = new Logger(AnalysisListener.name);
 
-  constructor(
-    private readonly analysisService: AnalysisService,
-  ) {}
+  constructor(private readonly analysisService: AnalysisService) {}
 
   @OnEvent(LEAD_ANALYSIS_REQUESTED)
   async handleLeadAnalysisRequested(
@@ -22,9 +19,7 @@ export class AnalysisListener {
     try {
       await this.analysisService.analyzeLead(event.leadId);
     } catch {
-      this.logger.error(
-        `Background analysis failed for lead ${event.leadId}.`,
-      );
+      this.logger.error(`Background analysis failed for lead ${event.leadId}.`);
     }
   }
 }

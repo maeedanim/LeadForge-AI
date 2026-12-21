@@ -6,15 +6,18 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { resolve } from 'node:path';
-import { LeadsModule } from './modules/leads/leads.module';
+
 import appConfig from './config/app.config';
 import aiConfig from './config/ai.config';
 import emailConfig from './config/email.config';
-import { AnalysisModule } from './modules/analysis/analysis.module';
 import { envValidationSchema } from './config/env.validation';
 import { createDatabaseOptions } from './config/database.config';
+
 import { AiModule } from './modules/ai/ai.module';
+import { LeadsModule } from './modules/leads/leads.module';
+import { AnalysisModule } from './modules/analysis/analysis.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { HealthModule } from './modules/health/health.module';
 
 @Module({
   imports: [
@@ -22,6 +25,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
       isGlobal: true,
       envFilePath: resolve(process.cwd(), '..', '.env'),
       validationSchema: envValidationSchema,
+      load: [appConfig, aiConfig, emailConfig],
     }),
 
     TypeOrmModule.forRootAsync({
@@ -36,10 +40,12 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
         limit: 100,
       },
     ]),
+
     AiModule,
     LeadsModule,
     AnalysisModule,
     NotificationsModule,
+    HealthModule,
   ],
 
   providers: [

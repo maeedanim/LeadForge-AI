@@ -46,9 +46,7 @@ export class GeminiProvider implements AiProvider {
     const timeoutMs = this.configService.get<number>('AI_TIMEOUT_MS', 15000);
 
     if (!apiKey || !model) {
-      throw new ServiceUnavailableException(
-        'AI provider is not configured.',
-      );
+      throw new ServiceUnavailableException('AI provider is not configured.');
     }
 
     const url = `${this.baseUrl}/${encodeURIComponent(model)}:generateContent`;
@@ -67,7 +65,8 @@ export class GeminiProvider implements AiProvider {
         }
 
         const delayMs =
-          error instanceof GeminiRequestError && error.retryAfterMs !== undefined
+          error instanceof GeminiRequestError &&
+          error.retryAfterMs !== undefined
             ? error.retryAfterMs
             : this.defaultRetryDelayMs;
 

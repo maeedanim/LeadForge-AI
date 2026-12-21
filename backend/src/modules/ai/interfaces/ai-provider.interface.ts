@@ -1,4 +1,3 @@
-
 import { AiAnalysisInput } from './ai-analysis-input.interface';
 import { AiAnalysisResult } from './ai-analysis-result.interface';
 

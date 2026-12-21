@@ -1,4 +1,3 @@
-
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
@@ -27,9 +26,7 @@ export class LeadAnalysisRepository {
   ) {}
 
   private getRepository(manager?: EntityManager): Repository<LeadAnalysis> {
-    return manager
-      ? manager.getRepository(LeadAnalysis)
-      : this.repository;
+    return manager ? manager.getRepository(LeadAnalysis) : this.repository;
   }
 
   async create(

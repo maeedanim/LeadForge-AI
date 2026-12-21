@@ -1,4 +1,3 @@
-
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
@@ -19,9 +18,7 @@ export class NotificationRepository {
   ) {}
 
   private getRepository(manager?: EntityManager): Repository<Notification> {
-    return manager
-      ? manager.getRepository(Notification)
-      : this.repository;
+    return manager ? manager.getRepository(Notification) : this.repository;
   }
 
   async findByLeadAndChannel(
@@ -67,9 +64,7 @@ export class NotificationRepository {
       .returning(['id'])
       .execute();
 
-    const insertedId = insertResult.raw?.[0]?.id as
-      | string
-      | undefined;
+    const insertedId = insertResult.raw?.[0]?.id as string | undefined;
 
     if (insertedId) {
       return repository.findOne({
@@ -109,9 +104,7 @@ export class NotificationRepository {
       .returning(['id'])
       .execute();
 
-    const reclaimedId = updateResult.raw?.[0]?.id as
-      | string
-      | undefined;
+    const reclaimedId = updateResult.raw?.[0]?.id as string | undefined;
 
     if (!reclaimedId) {
       return null;
@@ -167,7 +160,6 @@ export class NotificationRepository {
     return (result.affected ?? 0) > 0;
   }
 
-
   async incrementAttempt(id: string): Promise<boolean> {
     const result = await this.getRepository()
       .createQueryBuilder()
@@ -187,11 +179,4 @@ export class NotificationRepository {
 
     return (result.affected ?? 0) > 0;
   }
-
-
-
-
-
-
-
 }

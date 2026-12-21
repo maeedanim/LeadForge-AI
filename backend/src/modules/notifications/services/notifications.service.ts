@@ -1,4 +1,3 @@
-
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
@@ -23,12 +22,8 @@ export class NotificationsService {
     private readonly configService: ConfigService,
   ) {}
 
-  async notifyHotLead(
-    input: HotLeadNotificationInput,
-  ): Promise<void> {
-    const recipient = this.configService.get<string>(
-      'email.salesNotifyEmail',
-    );
+  async notifyHotLead(input: HotLeadNotificationInput): Promise<void> {
+    const recipient = this.configService.get<string>('email.salesNotifyEmail');
 
     if (!recipient) {
       this.logger.warn(
@@ -37,12 +32,11 @@ export class NotificationsService {
       return;
     }
 
-    const notification =
-      await this.notificationRepository.claimForDelivery(
-        input.leadId,
-        NotificationChannel.EMAIL,
-        recipient,
-      );
+    const notification = await this.notificationRepository.claimForDelivery(
+      input.leadId,
+      NotificationChannel.EMAIL,
+      recipient,
+    );
 
     if (!notification) {
       return;
@@ -57,10 +51,9 @@ export class NotificationsService {
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
       if (attempt > 1) {
-        const incremented =
-          await this.notificationRepository.incrementAttempt(
-            notification.id,
-          );
+        const incremented = await this.notificationRepository.incrementAttempt(
+          notification.id,
+        );
 
         if (!incremented) {
           return;
@@ -72,13 +65,10 @@ export class NotificationsService {
       try {
         result = await this.resendEmailClient.sendEmail(request);
       } catch (error: unknown) {
-        const retryable =
-          error instanceof ResendApiError && error.retryable;
+        const retryable = error instanceof ResendApiError && error.retryable;
 
         const retryAfterMs =
-          error instanceof ResendApiError
-            ? error.retryAfterMs
-            : null;
+          error instanceof ResendApiError ? error.retryAfterMs : null;
 
         if (retryable && attempt < MAX_ATTEMPTS) {
           await this.waitBeforeRetry(attempt, retryAfterMs);
@@ -99,10 +89,7 @@ export class NotificationsService {
 
       // Provider accepted the email. A database failure here must
       // propagate, leaving the notification PENDING for reconciliation.
-      await this.notificationRepository.markSent(
-        notification.id,
-        result.id,
-      );
+      await this.notificationRepository.markSent(notification.id, result.id);
 
       return;
     }
@@ -141,9 +128,7 @@ export class NotificationsService {
     return 'Unexpected email delivery failure.';
   }
 
-  private buildEmailHtml(
-    input: HotLeadNotificationInput,
-  ): string {
+  private buildEmailHtml(input: HotLeadNotificationInput): string {
     const company = input.company
       ? `<p><strong>Company:</strong> ${this.escapeHtml(input.company)}</p>`
       : '';

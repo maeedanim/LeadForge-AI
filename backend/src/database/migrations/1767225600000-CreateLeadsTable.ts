@@ -1,12 +1,6 @@
+import { MigrationInterface, QueryRunner } from 'typeorm';
 
-import {
-  MigrationInterface,
-  QueryRunner,
-} from 'typeorm';
-
-export class CreateLeadsTable1767225600000
-  implements MigrationInterface
-{
+export class CreateLeadsTable1767225600000 implements MigrationInterface {
   name = 'CreateLeadsTable1767225600000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

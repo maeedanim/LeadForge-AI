@@ -6,9 +6,7 @@ import {
   TableIndex,
 } from 'typeorm';
 
-export class CreateLeadAnalysesTable1767225601000
-  implements MigrationInterface
-{
+export class CreateLeadAnalysesTable1767225601000 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
       CREATE TYPE "lead_analyses_status_enum"

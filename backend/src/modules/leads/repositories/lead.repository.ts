@@ -1,10 +1,6 @@
-
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import {
-  EntityManager,
-  Repository,
-} from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 
 import { Lead } from '../../../entities/lead.entity';
 import {
@@ -39,25 +35,17 @@ export class LeadRepository {
   ) {}
 
   private getRepository(manager?: EntityManager): Repository<Lead> {
-    return manager
-      ? manager.getRepository(Lead)
-      : this.repository;
+    return manager ? manager.getRepository(Lead) : this.repository;
   }
 
-  async create(
-    data: CreateLeadRecord,
-    manager?: EntityManager,
-  ): Promise<Lead> {
+  async create(data: CreateLeadRecord, manager?: EntityManager): Promise<Lead> {
     const repository = this.getRepository(manager);
     const lead = repository.create(data);
 
     return repository.save(lead);
   }
 
-  async findById(
-    id: string,
-    manager?: EntityManager,
-  ): Promise<Lead | null> {
+  async findById(id: string, manager?: EntityManager): Promise<Lead | null> {
     return this.getRepository(manager).findOne({
       where: { id },
     });
@@ -105,27 +93,21 @@ export class LeadRepository {
   }
 
   async findByIdForUpdate(
-  id: string,
-  manager?: EntityManager,
-): Promise<Lead | null> {
-  return this.getRepository(manager)
-    .createQueryBuilder('lead')
-    .setLock('pessimistic_write')
-    .where('lead.id = :id', { id })
-    .getOne();
-}
-
-  async save(
-    lead: Lead,
+    id: string,
     manager?: EntityManager,
-  ): Promise<Lead> {
+  ): Promise<Lead | null> {
+    return this.getRepository(manager)
+      .createQueryBuilder('lead')
+      .setLock('pessimistic_write')
+      .where('lead.id = :id', { id })
+      .getOne();
+  }
+
+  async save(lead: Lead, manager?: EntityManager): Promise<Lead> {
     return this.getRepository(manager).save(lead);
   }
 
-  async delete(
-    id: string,
-    manager?: EntityManager,
-  ): Promise<boolean> {
+  async delete(id: string, manager?: EntityManager): Promise<boolean> {
     const result = await this.getRepository(manager).delete(id);
 
     return (result.affected ?? 0) > 0;

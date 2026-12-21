@@ -48,9 +48,7 @@ export class LeadsController {
   @Get(':id')
   @ApiOperation({ summary: 'Get a lead by ID' })
   @ApiOkResponse({ description: 'Lead details' })
-  async findById(
-    @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<Lead> {
+  async findById(@Param('id', ParseUUIDPipe) id: string): Promise<Lead> {
     return this.leadsService.findById(id);
   }
 
@@ -78,9 +76,7 @@ export class LeadsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a lead' })
   @ApiNoContentResponse({ description: 'Lead deleted successfully' })
-  async remove(
-    @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<void> {
+  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
     return this.leadsService.remove(id);
   }
 }

@@ -1,4 +1,3 @@
-
 import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager } from 'typeorm';
 
@@ -70,9 +69,8 @@ describe('AnalysisService', () => {
     manager = {} as EntityManager;
 
     transaction = jest.fn(
-      async (
-        callback: (manager: EntityManager) => Promise<unknown>,
-      ) => callback(manager),
+      async (callback: (manager: EntityManager) => Promise<unknown>) =>
+        callback(manager),
     );
 
     dataSource = {
@@ -117,9 +115,9 @@ describe('AnalysisService', () => {
 
   describe('analyzeLead', () => {
     it('should persist a completed analysis when AI succeeds', async () => {
-      await expect(
-        service.analyzeLead(lead.id),
-      ).resolves.toEqual(completedAnalysis);
+      await expect(service.analyzeLead(lead.id)).resolves.toEqual(
+        completedAnalysis,
+      );
 
       expect(leadsService.findById).toHaveBeenCalledWith(lead.id);
 
@@ -167,9 +165,9 @@ describe('AnalysisService', () => {
         failedAnalysis,
       );
 
-      await expect(
-        service.analyzeLead(lead.id),
-      ).resolves.toEqual(failedAnalysis);
+      await expect(service.analyzeLead(lead.id)).resolves.toEqual(
+        failedAnalysis,
+      );
 
       expect(analysisRepository.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -184,10 +182,7 @@ describe('AnalysisService', () => {
         manager,
       );
 
-      expect(leadsService.failAnalysis).toHaveBeenCalledWith(
-        lead.id,
-        manager,
-      );
+      expect(leadsService.failAnalysis).toHaveBeenCalledWith(lead.id, manager);
 
       expect(leadsService.completeAnalysis).not.toHaveBeenCalled();
     });
@@ -199,10 +194,7 @@ describe('AnalysisService', () => {
 
       await service.analyzeLead(lead.id);
 
-      expect(leadsService.failAnalysis).toHaveBeenCalledWith(
-        lead.id,
-        manager,
-      );
+      expect(leadsService.failAnalysis).toHaveBeenCalledWith(lead.id, manager);
 
       expect(leadsService.completeAnalysis).not.toHaveBeenCalled();
 
@@ -212,13 +204,9 @@ describe('AnalysisService', () => {
     it('should propagate database errors instead of treating them as AI failures', async () => {
       const databaseError = new Error('Database transaction failed');
 
-      (analysisRepository.create as jest.Mock).mockRejectedValue(
-        databaseError,
-      );
+      (analysisRepository.create as jest.Mock).mockRejectedValue(databaseError);
 
-      await expect(
-        service.analyzeLead(lead.id),
-      ).rejects.toBe(databaseError);
+      await expect(service.analyzeLead(lead.id)).rejects.toBe(databaseError);
 
       expect(leadsService.failAnalysis).not.toHaveBeenCalled();
     });
@@ -226,13 +214,9 @@ describe('AnalysisService', () => {
     it('should stop execution when the lead does not exist', async () => {
       const notFoundError = new Error('Lead not found');
 
-      (leadsService.findById as jest.Mock).mockRejectedValue(
-        notFoundError,
-      );
+      (leadsService.findById as jest.Mock).mockRejectedValue(notFoundError);
 
-      await expect(
-        service.analyzeLead(lead.id),
-      ).rejects.toBe(notFoundError);
+      await expect(service.analyzeLead(lead.id)).rejects.toBe(notFoundError);
 
       expect(aiService.analyze).not.toHaveBeenCalled();
       expect(analysisRepository.create).not.toHaveBeenCalled();

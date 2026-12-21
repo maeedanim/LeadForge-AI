@@ -1,4 +1,3 @@
-
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
@@ -80,11 +79,7 @@ export class AnalysisService {
         manager,
       );
 
-      await this.leadsService.completeAnalysis(
-        lead.id,
-        category,
-        manager,
-      );
+      await this.leadsService.completeAnalysis(lead.id, category, manager);
 
       return createdAnalysis;
     });
@@ -111,9 +106,7 @@ export class AnalysisService {
     return analysis;
   }
 
-  private async persistFailedAnalysis(
-    leadId: string,
-  ): Promise<LeadAnalysis> {
+  private async persistFailedAnalysis(leadId: string): Promise<LeadAnalysis> {
     const record: CreateLeadAnalysisRecord = {
       leadId,
       category: null,
@@ -127,10 +120,7 @@ export class AnalysisService {
     };
 
     return this.dataSource.transaction(async (manager) => {
-      const analysis = await this.analysisRepository.create(
-        record,
-        manager,
-      );
+      const analysis = await this.analysisRepository.create(record, manager);
 
       await this.leadsService.failAnalysis(leadId, manager);
 
@@ -138,9 +128,7 @@ export class AnalysisService {
     });
   }
 
-  private mapCategory(
-    category: AiAnalysisResult['category'],
-  ): LeadCategory {
+  private mapCategory(category: AiAnalysisResult['category']): LeadCategory {
     switch (category) {
       case 'HOT':
         return LeadCategory.HOT;
@@ -152,9 +140,7 @@ export class AnalysisService {
         return LeadCategory.COLD;
 
       default:
-        throw new Error(
-          `Unsupported AI category: ${String(category)}`,
-        );
+        throw new Error(`Unsupported AI category: ${String(category)}`);
     }
   }
 

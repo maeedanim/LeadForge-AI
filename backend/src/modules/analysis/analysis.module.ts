@@ -1,4 +1,3 @@
-
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -17,12 +16,8 @@ import { AnalysisService } from './analysis.service';
     NotificationsModule,
     AiModule,
   ],
-  providers: [
-    LeadAnalysisRepository,
-    AnalysisService,
-    AnalysisListener,
-  ],
-    controllers: [AnalysisController],
+  providers: [LeadAnalysisRepository, AnalysisService, AnalysisListener],
+  controllers: [AnalysisController],
   exports: [AnalysisService],
 })
 export class AnalysisModule {}
