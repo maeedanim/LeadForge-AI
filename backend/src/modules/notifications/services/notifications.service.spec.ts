@@ -1,30 +1,29 @@
 import { ConfigService } from '@nestjs/config';
 
 import { Notification } from '../../../entities/notification.entity';
-import { NotificationRepository } from '../repositories/notification.repository';
-import { ResendApiError } from './resend-api.error';
-import { ResendEmailClient } from './resend-email.client';
-import { NotificationsService } from './notifications.service';
 import { NotificationChannel } from '../enums/notification.enums';
 import { HotLeadNotificationInput } from '../interfaces/hot-lead-notification.interface';
+import { NotificationRepository } from '../repositories/notification.repository';
+import { ResendApiError } from './resend-api.error';
+import { NotificationsService } from './notifications.service';
+import { ResendEmailClient } from './resend-email.client';
+
+type SendEmailRequest = Parameters<ResendEmailClient['sendEmail']>[0];
 
 describe('NotificationsService', () => {
   let service: NotificationsService;
 
-  let notificationRepository: {
-    claimForDelivery: jest.Mock;
-    incrementAttempt: jest.Mock;
-    markSent: jest.Mock;
-    markFailed: jest.Mock;
-  };
+  let claimForDeliveryMock: jest.MockedFunction<
+    NotificationRepository['claimForDelivery']
+  >;
+  let incrementAttemptMock: jest.MockedFunction<
+    NotificationRepository['incrementAttempt']
+  >;
+  let markSentMock: jest.MockedFunction<NotificationRepository['markSent']>;
+  let markFailedMock: jest.MockedFunction<NotificationRepository['markFailed']>;
+  let sendEmailMock: jest.MockedFunction<ResendEmailClient['sendEmail']>;
 
-  let resendEmailClient: {
-    sendEmail: jest.Mock;
-  };
-
-  let configService: {
-    get: jest.Mock;
-  };
+  let configGetMock: jest.Mock;
 
   const notification = {
     id: 'notification-uuid-123',
@@ -39,22 +38,69 @@ describe('NotificationsService', () => {
     recommendedAction: 'Contact within 24 hours.',
   };
 
+  function getSendRequest(index: number): SendEmailRequest {
+    const call = sendEmailMock.mock.calls[index];
+
+    if (!call) {
+      throw new Error(`Email request at index ${index} was not found`);
+    }
+
+    return call[0];
+  }
+
   beforeEach(() => {
-    notificationRepository = {
-      claimForDelivery: jest.fn().mockResolvedValue(notification),
-      incrementAttempt: jest.fn().mockResolvedValue(true),
-      markSent: jest.fn().mockResolvedValue(true),
-      markFailed: jest.fn().mockResolvedValue(true),
-    };
+    claimForDeliveryMock = jest
+      .fn<
+        ReturnType<NotificationRepository['claimForDelivery']>,
+        Parameters<NotificationRepository['claimForDelivery']>
+      >()
+      .mockResolvedValue(notification);
 
-    resendEmailClient = {
-      sendEmail: jest.fn().mockResolvedValue({
+    incrementAttemptMock = jest
+      .fn<
+        ReturnType<NotificationRepository['incrementAttempt']>,
+        Parameters<NotificationRepository['incrementAttempt']>
+      >()
+      .mockResolvedValue(true);
+
+    markSentMock = jest
+      .fn<
+        ReturnType<NotificationRepository['markSent']>,
+        Parameters<NotificationRepository['markSent']>
+      >()
+      .mockResolvedValue(true);
+
+    markFailedMock = jest
+      .fn<
+        ReturnType<NotificationRepository['markFailed']>,
+        Parameters<NotificationRepository['markFailed']>
+      >()
+      .mockResolvedValue(true);
+
+    sendEmailMock = jest
+      .fn<
+        ReturnType<ResendEmailClient['sendEmail']>,
+        Parameters<ResendEmailClient['sendEmail']>
+      >()
+      .mockResolvedValue({
         id: 'resend-message-123',
-      }),
+      });
+
+    configGetMock = jest.fn().mockReturnValue('sales@example.com');
+
+    const notificationRepository = {
+      claimForDelivery: claimForDeliveryMock,
+      incrementAttempt: incrementAttemptMock,
+      markSent: markSentMock,
+      markFailed: markFailedMock,
     };
 
-    configService = {
-      get: jest.fn().mockReturnValue('sales@example.com'),
+    const resendEmailClient = {
+      sendEmail: sendEmailMock,
+    };
+
+    const configService = {
+      get: configGetMock,
     };
 
     service = new NotificationsService(
@@ -72,34 +118,34 @@ describe('NotificationsService', () => {
   });
 
   it('should skip notification when sales recipient is missing', async () => {
-    configService.get.mockReturnValue(undefined);
+    configGetMock.mockReturnValue(undefined);
 
     await service.notifyHotLead(input);
 
-    expect(notificationRepository.claimForDelivery).not.toHaveBeenCalled();
-    expect(resendEmailClient.sendEmail).not.toHaveBeenCalled();
+    expect(claimForDeliveryMock).not.toHaveBeenCalled();
+    expect(sendEmailMock).not.toHaveBeenCalled();
   });
 
   it('should skip delivery when notification cannot be claimed', async () => {
-    notificationRepository.claimForDelivery.mockResolvedValue(null);
+    claimForDeliveryMock.mockResolvedValue(null);
 
     await service.notifyHotLead(input);
 
-    expect(notificationRepository.claimForDelivery).toHaveBeenCalledWith(
+    expect(claimForDeliveryMock).toHaveBeenCalledWith(
       input.leadId,
       NotificationChannel.EMAIL,
       'sales@example.com',
     );
 
-    expect(resendEmailClient.sendEmail).not.toHaveBeenCalled();
+    expect(sendEmailMock).not.toHaveBeenCalled();
   });
 
   it('should send email and mark notification as SENT', async () => {
     await service.notifyHotLead(input);
 
-    expect(resendEmailClient.sendEmail).toHaveBeenCalledTimes(1);
+    expect(sendEmailMock).toHaveBeenCalledTimes(1);
 
-    const request = resendEmailClient.sendEmail.mock.calls[0][0];
+    const request = getSendRequest(0);
 
     expect(request).toEqual(
       expect.objectContaining({
@@ -109,36 +155,36 @@ describe('NotificationsService', () => {
       }),
     );
 
-    expect(notificationRepository.markSent).toHaveBeenCalledWith(
+    expect(markSentMock).toHaveBeenCalledWith(
       notification.id,
       'resend-message-123',
     );
 
-    expect(notificationRepository.markFailed).not.toHaveBeenCalled();
+    expect(markFailedMock).not.toHaveBeenCalled();
   });
 
   it('should mark notification as FAILED for permanent provider errors', async () => {
-    resendEmailClient.sendEmail.mockRejectedValue(
+    sendEmailMock.mockRejectedValue(
       new ResendApiError('Resend request failed.', false, 401),
     );
 
     await service.notifyHotLead(input);
 
-    expect(resendEmailClient.sendEmail).toHaveBeenCalledTimes(1);
+    expect(sendEmailMock).toHaveBeenCalledTimes(1);
 
-    expect(notificationRepository.markFailed).toHaveBeenCalledWith(
+    expect(markFailedMock).toHaveBeenCalledWith(
       notification.id,
       'Resend request failed with HTTP 401.',
     );
 
-    expect(notificationRepository.markSent).not.toHaveBeenCalled();
-    expect(notificationRepository.incrementAttempt).not.toHaveBeenCalled();
+    expect(markSentMock).not.toHaveBeenCalled();
+    expect(incrementAttemptMock).not.toHaveBeenCalled();
   });
 
   it('should retry transient failures and succeed on a later attempt', async () => {
     jest.useFakeTimers();
 
-    resendEmailClient.sendEmail
+    sendEmailMock
       .mockRejectedValueOnce(
         new ResendApiError('Temporary provider failure.', true, 503),
       )
@@ -151,18 +197,18 @@ describe('NotificationsService', () => {
     await jest.runAllTimersAsync();
     await operation;
 
-    expect(resendEmailClient.sendEmail).toHaveBeenCalledTimes(2);
-    expect(notificationRepository.incrementAttempt).toHaveBeenCalledTimes(1);
+    expect(sendEmailMock).toHaveBeenCalledTimes(2);
+    expect(incrementAttemptMock).toHaveBeenCalledTimes(1);
 
-    expect(notificationRepository.markSent).toHaveBeenCalledWith(
+    expect(markSentMock).toHaveBeenCalledWith(
       notification.id,
       'resend-message-123',
     );
 
-    expect(notificationRepository.markFailed).not.toHaveBeenCalled();
+    expect(markFailedMock).not.toHaveBeenCalled();
 
-    const firstRequest = resendEmailClient.sendEmail.mock.calls[0][0];
-    const secondRequest = resendEmailClient.sendEmail.mock.calls[1][0];
+    const firstRequest = getSendRequest(0);
+    const secondRequest = getSendRequest(1);
 
     expect(secondRequest).toEqual(firstRequest);
   });
@@ -170,7 +216,7 @@ describe('NotificationsService', () => {
   it('should stop after three failed HTTP attempts', async () => {
     jest.useFakeTimers();
 
-    resendEmailClient.sendEmail.mockRejectedValue(
+    sendEmailMock.mockRejectedValue(
       new ResendApiError('Temporary provider failure.', true, 503),
     );
 
@@ -179,15 +225,15 @@ describe('NotificationsService', () => {
     await jest.runAllTimersAsync();
     await operation;
 
-    expect(resendEmailClient.sendEmail).toHaveBeenCalledTimes(3);
-    expect(notificationRepository.incrementAttempt).toHaveBeenCalledTimes(2);
+    expect(sendEmailMock).toHaveBeenCalledTimes(3);
+    expect(incrementAttemptMock).toHaveBeenCalledTimes(2);
 
-    expect(notificationRepository.markFailed).toHaveBeenCalledWith(
+    expect(markFailedMock).toHaveBeenCalledWith(
       notification.id,
       'Resend request failed with HTTP 503.',
     );
 
-    expect(notificationRepository.markSent).not.toHaveBeenCalled();
+    expect(markSentMock).not.toHaveBeenCalled();
   });
 
   it('should escape HTML in lead and AI-generated content', async () => {
@@ -201,7 +247,7 @@ describe('NotificationsService', () => {
 
     await service.notifyHotLead(maliciousInput);
 
-    const request = resendEmailClient.sendEmail.mock.calls[0][0];
+    const request = getSendRequest(0);
 
     expect(request.html).toContain(
       '&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;',
@@ -219,16 +265,13 @@ describe('NotificationsService', () => {
   });
 
   it('should propagate database errors after provider acceptance without marking FAILED', async () => {
-    notificationRepository.markSent.mockRejectedValue(
-      new Error('Database connection lost.'),
-    );
+    markSentMock.mockRejectedValue(new Error('Database connection lost.'));
 
     await expect(service.notifyHotLead(input)).rejects.toThrow(
       'Database connection lost.',
     );
 
-    expect(resendEmailClient.sendEmail).toHaveBeenCalledTimes(1);
-
-    expect(notificationRepository.markFailed).not.toHaveBeenCalled();
+    expect(sendEmailMock).toHaveBeenCalledTimes(1);
+    expect(markFailedMock).not.toHaveBeenCalled();
   });
 });

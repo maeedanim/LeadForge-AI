@@ -3,7 +3,7 @@ import { DataSource, EntityManager } from 'typeorm';
 
 import { AiService } from '../ai/ai.service';
 import { AiLeadCategory } from '../ai/enums/ai-lead-category.enum';
-import { AiAnalysisResult } from '../ai/interfaces/ai-analysis-result.interface';
+import type { AiAnalysisResult } from '../ai/interfaces/ai-analysis-result.interface';
 import { Lead } from '../../entities/lead.entity';
 import {
   LeadAnalysisStatus,
@@ -11,6 +11,7 @@ import {
   LeadStatus,
 } from '../leads/enums/lead.enums';
 import { LeadsService } from '../leads/leads.service';
+import { NotificationsService } from '../notifications/services/notifications.service';
 
 import { AnalysisService } from './analysis.service';
 import { LeadAnalysis } from '../../entities/lead-analysis.entity';
@@ -25,9 +26,20 @@ describe('AnalysisService', () => {
   let aiService: AiService;
   let analysisRepository: LeadAnalysisRepository;
   let configService: ConfigService;
+  let notificationsService: NotificationsService;
 
   let transaction: jest.Mock;
-  let manager: EntityManager;
+
+  const manager = {} as EntityManager;
+
+  const findByIdMock = jest.fn();
+  const completeAnalysisMock = jest.fn();
+  const failAnalysisMock = jest.fn();
+  const aiAnalyzeMock = jest.fn();
+  const createAnalysisMock = jest.fn();
+  const findByLeadIdMock = jest.fn();
+  const configGetMock = jest.fn();
+  const notifyHotLeadMock = jest.fn();
 
   const lead = {
     id: 'lead-uuid-123',
@@ -66,7 +78,7 @@ describe('AnalysisService', () => {
   } as LeadAnalysis;
 
   beforeEach(() => {
-    manager = {} as EntityManager;
+    jest.clearAllMocks();
 
     transaction = jest.fn(
       async (callback: (manager: EntityManager) => Promise<unknown>) =>
@@ -77,32 +89,50 @@ describe('AnalysisService', () => {
       transaction,
     } as unknown as DataSource;
 
+    findByIdMock.mockResolvedValue(lead);
+    completeAnalysisMock.mockResolvedValue({
+      ...lead,
+      category: LeadCategory.HOT,
+      analysisStatus: LeadAnalysisStatus.COMPLETED,
+      analysisStartedAt: null,
+    });
+    failAnalysisMock.mockResolvedValue({
+      ...lead,
+      analysisStatus: LeadAnalysisStatus.FAILED,
+      analysisStartedAt: null,
+    });
+
     leadsService = {
-      findById: jest.fn().mockResolvedValue(lead),
-      completeAnalysis: jest.fn().mockResolvedValue({
-        ...lead,
-        category: LeadCategory.HOT,
-        analysisStatus: LeadAnalysisStatus.COMPLETED,
-        analysisStartedAt: null,
-      }),
-      failAnalysis: jest.fn().mockResolvedValue({
-        ...lead,
-        analysisStatus: LeadAnalysisStatus.FAILED,
-        analysisStartedAt: null,
-      }),
+      findById: findByIdMock,
+      completeAnalysis: completeAnalysisMock,
+      failAnalysis: failAnalysisMock,
     } as unknown as LeadsService;
 
+    aiAnalyzeMock.mockResolvedValue(aiResult);
+
     aiService = {
-      analyze: jest.fn().mockResolvedValue(aiResult),
+      analyze: aiAnalyzeMock,
     } as unknown as AiService;
 
+    createAnalysisMock.mockResolvedValue(completedAnalysis);
+    findByLeadIdMock.mockResolvedValue([]);
+
     analysisRepository = {
-      create: jest.fn().mockResolvedValue(completedAnalysis),
+      create: createAnalysisMock,
+      findByLeadId: findByLeadIdMock,
     } as unknown as LeadAnalysisRepository;
 
+    configGetMock.mockReturnValue('gemini-test-model');
+
     configService = {
-      get: jest.fn().mockReturnValue('gemini-test-model'),
+      get: configGetMock,
     } as unknown as ConfigService;
+
+    notifyHotLeadMock.mockResolvedValue(undefined);
+
+    notificationsService = {
+      notifyHotLead: notifyHotLeadMock,
+    } as unknown as NotificationsService;
 
     service = new AnalysisService(
       dataSource,
@@ -110,6 +140,7 @@ describe('AnalysisService', () => {
       aiService,
       analysisRepository,
       configService,
+      notificationsService,
     );
   });
 
@@ -119,15 +150,15 @@ describe('AnalysisService', () => {
         completedAnalysis,
       );
 
-      expect(leadsService.findById).toHaveBeenCalledWith(lead.id);
+      expect(findByIdMock).toHaveBeenCalledWith(lead.id);
 
-      expect(aiService.analyze).toHaveBeenCalledWith({
+      expect(aiAnalyzeMock).toHaveBeenCalledWith({
         name: lead.name,
         company: lead.company,
         message: lead.message,
       });
 
-      expect(analysisRepository.create).toHaveBeenCalledWith(
+      expect(createAnalysisMock).toHaveBeenCalledWith(
         expect.objectContaining({
           leadId: lead.id,
           category: LeadCategory.HOT,
@@ -137,19 +168,26 @@ describe('AnalysisService', () => {
         manager,
       );
 
-      expect(leadsService.completeAnalysis).toHaveBeenCalledWith(
+      expect(completeAnalysisMock).toHaveBeenCalledWith(
         lead.id,
         LeadCategory.HOT,
         manager,
       );
 
+      expect(notifyHotLeadMock).toHaveBeenCalledWith({
+        leadId: lead.id,
+        name: lead.name,
+        email: lead.email,
+        company: lead.company,
+        summary: aiResult.summary,
+        recommendedAction: aiResult.recommendedAction,
+      });
+
       expect(transaction).toHaveBeenCalledTimes(1);
     });
 
     it('should persist a failed analysis when AI fails', async () => {
-      (aiService.analyze as jest.Mock).mockRejectedValue(
-        new Error('Gemini provider unavailable'),
-      );
+      aiAnalyzeMock.mockRejectedValue(new Error('Gemini provider unavailable'));
 
       const failedAnalysis = {
         ...completedAnalysis,
@@ -161,15 +199,13 @@ describe('AnalysisService', () => {
         error: 'AI analysis failed. Please try again.',
       };
 
-      (analysisRepository.create as jest.Mock).mockResolvedValue(
-        failedAnalysis,
-      );
+      createAnalysisMock.mockResolvedValue(failedAnalysis);
 
       await expect(service.analyzeLead(lead.id)).resolves.toEqual(
         failedAnalysis,
       );
 
-      expect(analysisRepository.create).toHaveBeenCalledWith(
+      expect(createAnalysisMock).toHaveBeenCalledWith(
         expect.objectContaining({
           leadId: lead.id,
           category: null,
@@ -182,21 +218,20 @@ describe('AnalysisService', () => {
         manager,
       );
 
-      expect(leadsService.failAnalysis).toHaveBeenCalledWith(lead.id, manager);
+      expect(failAnalysisMock).toHaveBeenCalledWith(lead.id, manager);
 
-      expect(leadsService.completeAnalysis).not.toHaveBeenCalled();
+      expect(completeAnalysisMock).not.toHaveBeenCalled();
+      expect(notifyHotLeadMock).not.toHaveBeenCalled();
     });
 
     it('should not overwrite the previous category when AI fails', async () => {
-      (aiService.analyze as jest.Mock).mockRejectedValue(
-        new Error('AI request failed'),
-      );
+      aiAnalyzeMock.mockRejectedValue(new Error('AI request failed'));
 
       await service.analyzeLead(lead.id);
 
-      expect(leadsService.failAnalysis).toHaveBeenCalledWith(lead.id, manager);
+      expect(failAnalysisMock).toHaveBeenCalledWith(lead.id, manager);
 
-      expect(leadsService.completeAnalysis).not.toHaveBeenCalled();
+      expect(completeAnalysisMock).not.toHaveBeenCalled();
 
       expect(lead.category).toBe(LeadCategory.WARM);
     });
@@ -204,36 +239,59 @@ describe('AnalysisService', () => {
     it('should propagate database errors instead of treating them as AI failures', async () => {
       const databaseError = new Error('Database transaction failed');
 
-      (analysisRepository.create as jest.Mock).mockRejectedValue(databaseError);
+      createAnalysisMock.mockRejectedValue(databaseError);
 
       await expect(service.analyzeLead(lead.id)).rejects.toBe(databaseError);
 
-      expect(leadsService.failAnalysis).not.toHaveBeenCalled();
+      expect(failAnalysisMock).not.toHaveBeenCalled();
     });
 
     it('should stop execution when the lead does not exist', async () => {
       const notFoundError = new Error('Lead not found');
 
-      (leadsService.findById as jest.Mock).mockRejectedValue(notFoundError);
+      findByIdMock.mockRejectedValue(notFoundError);
 
       await expect(service.analyzeLead(lead.id)).rejects.toBe(notFoundError);
 
-      expect(aiService.analyze).not.toHaveBeenCalled();
-      expect(analysisRepository.create).not.toHaveBeenCalled();
+      expect(aiAnalyzeMock).not.toHaveBeenCalled();
+      expect(createAnalysisMock).not.toHaveBeenCalled();
       expect(transaction).not.toHaveBeenCalled();
     });
 
     it('should use the configured AI model in the analysis record', async () => {
       await service.analyzeLead(lead.id);
 
-      expect(configService.get).toHaveBeenCalledWith('AI_MODEL');
+      expect(configGetMock).toHaveBeenCalledWith('AI_MODEL');
 
-      expect(analysisRepository.create).toHaveBeenCalledWith(
+      expect(createAnalysisMock).toHaveBeenCalledWith(
         expect.objectContaining({
           model: 'gemini-test-model',
         }),
         manager,
       );
+    });
+
+    it('should preserve a successful analysis when notification delivery fails', async () => {
+      notifyHotLeadMock.mockRejectedValue(
+        new Error('Notification provider unavailable'),
+      );
+
+      await expect(service.analyzeLead(lead.id)).resolves.toEqual(
+        completedAnalysis,
+      );
+
+      expect(createAnalysisMock).toHaveBeenCalledTimes(1);
+      expect(completeAnalysisMock).toHaveBeenCalledTimes(1);
+      expect(notifyHotLeadMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('findHistory', () => {
+    it('should verify the lead exists before retrieving its analysis history', async () => {
+      await expect(service.findHistory(lead.id)).resolves.toEqual([]);
+
+      expect(findByIdMock).toHaveBeenCalledWith(lead.id);
+      expect(findByLeadIdMock).toHaveBeenCalledWith(lead.id);
     });
   });
 });

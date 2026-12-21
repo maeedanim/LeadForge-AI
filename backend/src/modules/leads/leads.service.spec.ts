@@ -18,6 +18,16 @@ describe('LeadsService', () => {
   let dataSource: jest.Mocked<DataSource>;
   let eventEmitter: jest.Mocked<EventEmitter2>;
 
+  let createMock: jest.MockedFunction<LeadRepository['create']>;
+  let findByIdMock: jest.MockedFunction<LeadRepository['findById']>;
+  let findByIdForUpdateMock: jest.MockedFunction<
+    LeadRepository['findByIdForUpdate']
+  >;
+  let saveMock: jest.MockedFunction<LeadRepository['save']>;
+  let deleteMock: jest.MockedFunction<LeadRepository['delete']>;
+  let claimAnalysisMock: jest.MockedFunction<LeadRepository['claimAnalysis']>;
+  let emitMock: jest.MockedFunction<EventEmitter2['emit']>;
+
   const lead: Lead = {
     id: '11111111-1111-4111-8111-111111111111',
     name: 'John Smith',
@@ -34,25 +44,35 @@ describe('LeadsService', () => {
   };
 
   beforeEach(() => {
+    createMock = jest.fn();
+    findByIdMock = jest.fn();
+    findByIdForUpdateMock = jest.fn();
+    saveMock = jest.fn();
+    deleteMock = jest.fn();
+    claimAnalysisMock = jest.fn();
+    emitMock = jest.fn();
+
     leadRepository = {
-      create: jest.fn(),
-      findById: jest.fn(),
-      findByIdForUpdate: jest.fn(),
+      create: createMock,
+      findById: findByIdMock,
+      findByIdForUpdate: findByIdForUpdateMock,
       findMany: jest.fn(),
-      save: jest.fn(),
-      delete: jest.fn(),
-      claimAnalysis: jest.fn(),
+      save: saveMock,
+      delete: deleteMock,
+      claimAnalysis: claimAnalysisMock,
     } as unknown as jest.Mocked<LeadRepository>;
 
+    const transactionMock = jest.fn(
+      (callback: (manager: EntityManager) => Promise<unknown>) =>
+        callback({} as EntityManager),
+    );
+
     dataSource = {
-      transaction: jest.fn(
-        async (callback: (manager: EntityManager) => Promise<unknown>) =>
-          callback({} as EntityManager),
-      ),
+      transaction: transactionMock,
     } as unknown as jest.Mocked<DataSource>;
 
     eventEmitter = {
-      emit: jest.fn(),
+      emit: emitMock,
     } as unknown as jest.Mocked<EventEmitter2>;
 
     service = new LeadsService(leadRepository, dataSource, eventEmitter);
@@ -66,7 +86,7 @@ describe('LeadsService', () => {
         analysisStartedAt: new Date(),
       };
 
-      leadRepository.create.mockResolvedValue(createdLead);
+      createMock.mockResolvedValue(createdLead);
 
       const result = await service.create({
         name: ' John Smith ',
@@ -74,19 +94,30 @@ describe('LeadsService', () => {
         message: ' Interested in the product ',
       });
 
-      expect(leadRepository.create).toHaveBeenCalledWith(
+      expect(createMock).toHaveBeenCalledTimes(1);
+
+      const createArguments = createMock.mock.calls[0]?.[0];
+
+      expect(createArguments).toBeDefined();
+
+      if (!createArguments) {
+        throw new Error('LeadRepository.create was not called with arguments');
+      }
+
+      expect(createArguments).toEqual(
         expect.objectContaining({
           name: 'John Smith',
           email: 'john@example.com',
           message: 'Interested in the product',
           analysisStatus: LeadAnalysisStatus.PENDING,
-          analysisStartedAt: expect.any(Date),
         }),
       );
 
+      expect(createArguments.analysisStartedAt).toBeInstanceOf(Date);
+
       expect(result).toEqual(createdLead);
 
-      expect(eventEmitter.emit).toHaveBeenCalledWith(LEAD_ANALYSIS_REQUESTED, {
+      expect(emitMock).toHaveBeenCalledWith(LEAD_ANALYSIS_REQUESTED, {
         leadId: createdLead.id,
       });
     });
@@ -103,7 +134,7 @@ describe('LeadsService', () => {
         driverError,
       );
 
-      leadRepository.create.mockRejectedValue(databaseError);
+      createMock.mockRejectedValue(databaseError);
 
       await expect(
         service.create({
@@ -113,19 +144,19 @@ describe('LeadsService', () => {
         }),
       ).rejects.toBeInstanceOf(ConflictException);
 
-      expect(eventEmitter.emit).not.toHaveBeenCalled();
+      expect(emitMock).not.toHaveBeenCalled();
     });
   });
 
   describe('findById', () => {
     it('should return the requested lead', async () => {
-      leadRepository.findById.mockResolvedValue(lead);
+      findByIdMock.mockResolvedValue(lead);
 
       await expect(service.findById(lead.id)).resolves.toEqual(lead);
     });
 
     it('should throw NotFoundException when the lead does not exist', async () => {
-      leadRepository.findById.mockResolvedValue(null);
+      findByIdMock.mockResolvedValue(null);
 
       await expect(service.findById(lead.id)).rejects.toBeInstanceOf(
         NotFoundException,
@@ -135,10 +166,9 @@ describe('LeadsService', () => {
 
   describe('update', () => {
     it('should request re-analysis when the message changes', async () => {
-      leadRepository.findByIdForUpdate.mockResolvedValue({ ...lead });
-
-      leadRepository.save.mockImplementation(
-        async (updatedLead) => updatedLead,
+      findByIdForUpdateMock.mockResolvedValue({ ...lead });
+      saveMock.mockImplementation((updatedLead) =>
+        Promise.resolve(updatedLead),
       );
 
       const result = await service.update(lead.id, {
@@ -149,16 +179,15 @@ describe('LeadsService', () => {
       expect(result.analysisStatus).toBe(LeadAnalysisStatus.PENDING);
       expect(result.analysisStartedAt).toBeInstanceOf(Date);
 
-      expect(eventEmitter.emit).toHaveBeenCalledWith(LEAD_ANALYSIS_REQUESTED, {
+      expect(emitMock).toHaveBeenCalledWith(LEAD_ANALYSIS_REQUESTED, {
         leadId: lead.id,
       });
     });
 
     it('should not request re-analysis when only phone changes', async () => {
-      leadRepository.findByIdForUpdate.mockResolvedValue({ ...lead });
-
-      leadRepository.save.mockImplementation(
-        async (updatedLead) => updatedLead,
+      findByIdForUpdateMock.mockResolvedValue({ ...lead });
+      saveMock.mockImplementation((updatedLead) =>
+        Promise.resolve(updatedLead),
       );
 
       const result = await service.update(lead.id, {
@@ -167,7 +196,7 @@ describe('LeadsService', () => {
 
       expect(result.phone).toBe('+8801712345678');
       expect(result.analysisStatus).toBe(LeadAnalysisStatus.COMPLETED);
-      expect(eventEmitter.emit).not.toHaveBeenCalled();
+      expect(emitMock).not.toHaveBeenCalled();
     });
 
     it('should not request a second analysis when analysis is already pending', async () => {
@@ -177,22 +206,21 @@ describe('LeadsService', () => {
         analysisStartedAt: new Date(),
       };
 
-      leadRepository.findByIdForUpdate.mockResolvedValue(pendingLead);
-
-      leadRepository.save.mockImplementation(
-        async (updatedLead) => updatedLead,
+      findByIdForUpdateMock.mockResolvedValue(pendingLead);
+      saveMock.mockImplementation((updatedLead) =>
+        Promise.resolve(updatedLead),
       );
 
       await service.update(lead.id, {
         message: 'Updated while analysis is pending',
       });
 
-      expect(eventEmitter.emit).not.toHaveBeenCalled();
-      expect(leadRepository.save).toHaveBeenCalled();
+      expect(emitMock).not.toHaveBeenCalled();
+      expect(saveMock).toHaveBeenCalled();
     });
 
     it('should throw NotFoundException when updating a missing lead', async () => {
-      leadRepository.findByIdForUpdate.mockResolvedValue(null);
+      findByIdForUpdateMock.mockResolvedValue(null);
 
       await expect(
         service.update(lead.id, { name: 'Updated name' }),
@@ -202,28 +230,27 @@ describe('LeadsService', () => {
 
   describe('updateStatus', () => {
     it('should update the lead status without emitting an analysis event', async () => {
-      leadRepository.findByIdForUpdate.mockResolvedValue({ ...lead });
-
-      leadRepository.save.mockImplementation(
-        async (updatedLead) => updatedLead,
+      findByIdForUpdateMock.mockResolvedValue({ ...lead });
+      saveMock.mockImplementation((updatedLead) =>
+        Promise.resolve(updatedLead),
       );
 
       const result = await service.updateStatus(lead.id, LeadStatus.CONTACTED);
 
       expect(result.status).toBe(LeadStatus.CONTACTED);
-      expect(eventEmitter.emit).not.toHaveBeenCalled();
+      expect(emitMock).not.toHaveBeenCalled();
     });
   });
 
   describe('remove', () => {
     it('should delete an existing lead', async () => {
-      leadRepository.delete.mockResolvedValue(true);
+      deleteMock.mockResolvedValue(true);
 
       await expect(service.remove(lead.id)).resolves.toBeUndefined();
     });
 
     it('should throw NotFoundException when deleting a missing lead', async () => {
-      leadRepository.delete.mockResolvedValue(false);
+      deleteMock.mockResolvedValue(false);
 
       await expect(service.remove(lead.id)).rejects.toBeInstanceOf(
         NotFoundException,
@@ -233,14 +260,14 @@ describe('LeadsService', () => {
 
   describe('claimAnalysis', () => {
     it('should return the lead when the analysis claim succeeds', async () => {
-      leadRepository.claimAnalysis.mockResolvedValue(lead);
+      claimAnalysisMock.mockResolvedValue(lead);
 
       await expect(service.claimAnalysis(lead.id)).resolves.toEqual(lead);
     });
 
     it('should throw ConflictException when analysis is already pending', async () => {
-      leadRepository.claimAnalysis.mockResolvedValue(null);
-      leadRepository.findById.mockResolvedValue(lead);
+      claimAnalysisMock.mockResolvedValue(null);
+      findByIdMock.mockResolvedValue(lead);
 
       await expect(service.claimAnalysis(lead.id)).rejects.toBeInstanceOf(
         ConflictException,
@@ -248,8 +275,8 @@ describe('LeadsService', () => {
     });
 
     it('should throw NotFoundException when claiming analysis for a missing lead', async () => {
-      leadRepository.claimAnalysis.mockResolvedValue(null);
-      leadRepository.findById.mockResolvedValue(null);
+      claimAnalysisMock.mockResolvedValue(null);
+      findByIdMock.mockResolvedValue(null);
 
       await expect(service.claimAnalysis(lead.id)).rejects.toBeInstanceOf(
         NotFoundException,
@@ -265,25 +292,22 @@ describe('LeadsService', () => {
         analysisStartedAt: new Date(),
       };
 
-      leadRepository.claimAnalysis.mockResolvedValue(claimedLead);
+      claimAnalysisMock.mockResolvedValue(claimedLead);
 
       const result = await service.requestAnalysis(lead.id);
 
       expect(result).toEqual(claimedLead);
+      expect(claimAnalysisMock).toHaveBeenCalledWith(lead.id);
+      expect(emitMock).toHaveBeenCalledTimes(1);
 
-      expect(leadRepository.claimAnalysis).toHaveBeenCalledWith(lead.id);
-
-      expect(eventEmitter.emit).toHaveBeenCalledTimes(1);
-
-      expect(eventEmitter.emit).toHaveBeenCalledWith(LEAD_ANALYSIS_REQUESTED, {
+      expect(emitMock).toHaveBeenCalledWith(LEAD_ANALYSIS_REQUESTED, {
         leadId: lead.id,
       });
     });
 
     it('should not emit an event when analysis is already pending', async () => {
-      leadRepository.claimAnalysis.mockResolvedValue(null);
-
-      leadRepository.findById.mockResolvedValue({
+      claimAnalysisMock.mockResolvedValue(null);
+      findByIdMock.mockResolvedValue({
         ...lead,
         analysisStatus: LeadAnalysisStatus.PENDING,
       });
@@ -292,30 +316,30 @@ describe('LeadsService', () => {
         ConflictException,
       );
 
-      expect(eventEmitter.emit).not.toHaveBeenCalled();
+      expect(emitMock).not.toHaveBeenCalled();
     });
 
     it('should not emit an event when the lead does not exist', async () => {
-      leadRepository.claimAnalysis.mockResolvedValue(null);
-      leadRepository.findById.mockResolvedValue(null);
+      claimAnalysisMock.mockResolvedValue(null);
+      findByIdMock.mockResolvedValue(null);
 
       await expect(service.requestAnalysis(lead.id)).rejects.toBeInstanceOf(
         NotFoundException,
       );
 
-      expect(eventEmitter.emit).not.toHaveBeenCalled();
+      expect(emitMock).not.toHaveBeenCalled();
     });
 
     it('should not emit an event when the atomic claim fails', async () => {
       const databaseError = new Error('Database connection failed');
 
-      leadRepository.claimAnalysis.mockRejectedValue(databaseError);
+      claimAnalysisMock.mockRejectedValue(databaseError);
 
       await expect(service.requestAnalysis(lead.id)).rejects.toThrow(
         'Database connection failed',
       );
 
-      expect(eventEmitter.emit).not.toHaveBeenCalled();
+      expect(emitMock).not.toHaveBeenCalled();
     });
   });
 });

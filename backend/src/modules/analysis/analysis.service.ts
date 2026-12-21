@@ -8,7 +8,7 @@ import { Lead } from '../../entities/lead.entity';
 import { LeadCategory } from '../leads/enums/lead.enums';
 import { LeadsService } from '../leads/leads.service';
 import { NotificationsService } from '../notifications/services/notifications.service';
-
+import { AiLeadCategory } from '../ai/enums/ai-lead-category.enum';
 import { LeadAnalysis } from '../../entities/lead-analysis.entity';
 import { AnalysisStatus } from './enums/analysis-status.enum';
 import {
@@ -130,13 +130,13 @@ export class AnalysisService {
 
   private mapCategory(category: AiAnalysisResult['category']): LeadCategory {
     switch (category) {
-      case 'HOT':
+      case AiLeadCategory.HOT:
         return LeadCategory.HOT;
 
-      case 'WARM':
+      case AiLeadCategory.WARM:
         return LeadCategory.WARM;
 
-      case 'COLD':
+      case AiLeadCategory.COLD:
         return LeadCategory.COLD;
 
       default:

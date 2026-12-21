@@ -210,7 +210,7 @@ export class GeminiProvider implements AiProvider {
 
       try {
         payload = (await response.json()) as GeminiGenerateContentResponse;
-      } catch (error: unknown) {
+      } catch {
         if (controller.signal.aborted) {
           throw new GeminiRequestError('Gemini request timed out.', true);
         }

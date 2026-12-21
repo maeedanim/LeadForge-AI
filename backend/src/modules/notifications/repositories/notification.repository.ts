@@ -10,6 +10,26 @@ import {
 
 const MAX_ATTEMPTS = 3;
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function getReturnedId(raw: unknown): string | undefined {
+  if (!Array.isArray(raw)) {
+    return undefined;
+  }
+
+  const first: unknown = raw[0];
+
+  if (!isRecord(first)) {
+    return undefined;
+  }
+
+  const id = first['id'];
+
+  return typeof id === 'string' ? id : undefined;
+}
+
 @Injectable()
 export class NotificationRepository {
   constructor(
@@ -64,7 +84,7 @@ export class NotificationRepository {
       .returning(['id'])
       .execute();
 
-    const insertedId = insertResult.raw?.[0]?.id as string | undefined;
+    const insertedId = getReturnedId(insertResult.raw);
 
     if (insertedId) {
       return repository.findOne({
@@ -104,7 +124,7 @@ export class NotificationRepository {
       .returning(['id'])
       .execute();
 
-    const reclaimedId = updateResult.raw?.[0]?.id as string | undefined;
+    const reclaimedId = getReturnedId(updateResult.raw);
 
     if (!reclaimedId) {
       return null;

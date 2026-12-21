@@ -9,6 +9,11 @@ describe('AiService', () => {
   let service: AiService;
   let provider: jest.Mocked<AiProvider>;
 
+  const analyzeMock: jest.MockedFunction<AiProvider['analyze']> = jest.fn<
+    ReturnType<AiProvider['analyze']>,
+    Parameters<AiProvider['analyze']>
+  >();
+
   const input: AiAnalysisInput = {
     name: 'John Doe',
     company: 'Acme Technologies',
@@ -23,8 +28,10 @@ describe('AiService', () => {
   };
 
   beforeEach(() => {
+    jest.clearAllMocks();
+
     provider = {
-      analyze: jest.fn(),
+      analyze: analyzeMock,
     };
 
     service = new AiService(provider);
@@ -32,24 +39,24 @@ describe('AiService', () => {
 
   describe('analyze', () => {
     it('should return the analysis result from the provider', async () => {
-      provider.analyze.mockResolvedValue(result);
+      analyzeMock.mockResolvedValue(result);
 
       await expect(service.analyze(input)).resolves.toEqual(result);
     });
 
     it('should pass the input unchanged to the provider', async () => {
-      provider.analyze.mockResolvedValue(result);
+      analyzeMock.mockResolvedValue(result);
 
       await service.analyze(input);
 
-      expect(provider.analyze).toHaveBeenCalledTimes(1);
-      expect(provider.analyze).toHaveBeenCalledWith(input);
+      expect(analyzeMock).toHaveBeenCalledTimes(1);
+      expect(analyzeMock).toHaveBeenCalledWith(input);
     });
 
     it('should propagate provider errors to the caller', async () => {
       const error = new Error('AI provider unavailable.');
 
-      provider.analyze.mockRejectedValue(error);
+      analyzeMock.mockRejectedValue(error);
 
       await expect(service.analyze(input)).rejects.toBe(error);
     });
