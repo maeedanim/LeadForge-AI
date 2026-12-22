@@ -150,6 +150,19 @@ export function LeadsPage() {
     try {
       await leadsApi.remove(lead.id);
 
+      // If deletion leaves the current page out of range,
+      // navigate to the new last available page.
+      const nextTotal = Math.max(0, total - 1);
+      const nextTotalPages = Math.max(
+        1,
+        Math.ceil(nextTotal / PAGE_SIZE),
+      );
+
+      if (page > nextTotalPages) {
+        setPage(nextTotalPages);
+      }
+
+      // Return to the dashboard if deletion happened in details view.
       if (selectedLead?.id === lead.id) {
         setSelectedLead(null);
         setPageMode('dashboard');
@@ -217,6 +230,7 @@ export function LeadsPage() {
               type="button"
               className="button button-secondary"
               onClick={handleCloseForm}
+              disabled={deletingLeadId !== null}
             >
               Back to dashboard
             </button>
@@ -233,9 +247,13 @@ export function LeadsPage() {
         />
       ) : pageMode === 'details' && selectedLead ? (
         <LeadDetails
-          leadId={selectedLead.id}
+  key={selectedLead.id}
+  leadId={selectedLead.id}
           onBack={handleCloseForm}
           onLeadUpdated={handleLeadUpdated}
+          onDelete={handleDeleteLead}
+          deleting={deletingLeadId === selectedLead.id}
+          deleteError={deleteError}
         />
       ) : (
         <>
@@ -317,7 +335,11 @@ export function LeadsPage() {
                 </button>
               </div>
             ) : loading ? (
-              <div className="loading-state" role="status" aria-live="polite">
+              <div
+                className="loading-state"
+                role="status"
+                aria-live="polite"
+              >
                 Loading leads...
               </div>
             ) : (

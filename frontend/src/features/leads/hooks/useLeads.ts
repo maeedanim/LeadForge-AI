@@ -78,18 +78,17 @@ export function useLeads(options: UseLeadsOptions) {
         }
       })
       .catch((requestError: unknown) => {
-        if (!cancelled) {
-          setState({
-            key: requestKey,
-            result: INITIAL_RESULT,
-            error:
-              requestError instanceof Error
-                ? requestError.message
-                : 'Unable to load leads.',
-          });
-        }
-      });
-
+  if (!cancelled) {
+    setState((current) => ({
+      key: requestKey,
+      result: current.result,
+      error:
+        requestError instanceof Error
+          ? requestError.message
+          : 'Unable to load leads.',
+    }));
+  }
+});
     return () => {
       cancelled = true;
     };

@@ -1,4 +1,9 @@
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 import { AiLeadCategory } from '../enums/ai-lead-category.enum';
@@ -31,6 +36,8 @@ class GeminiRequestError extends Error {
 
 @Injectable()
 export class GeminiProvider implements AiProvider {
+  private readonly logger = new Logger(GeminiProvider.name);
+
   private readonly baseUrl =
     'https://generativelanguage.googleapis.com/v1beta/models';
 
@@ -46,7 +53,10 @@ export class GeminiProvider implements AiProvider {
     const timeoutMs = this.configService.get<number>('AI_TIMEOUT_MS', 15000);
 
     if (!apiKey || !model) {
-      throw new ServiceUnavailableException('AI provider is not configured.');
+      this.logger.error('Gemini provider is not configured.');
+      throw new ServiceUnavailableException(
+        'AI provider is not configured.',
+      );
     }
 
     const url = `${this.baseUrl}/${encodeURIComponent(model)}:generateContent`;
@@ -55,10 +65,17 @@ export class GeminiProvider implements AiProvider {
       try {
         return await this.requestOnce(url, apiKey, timeoutMs, input);
       } catch (error: unknown) {
+        const errorMessage =
+          error instanceof Error ? error.message : 'Unknown Gemini error';
+
         const retryable =
           error instanceof GeminiRequestError && error.retryable;
 
         if (!retryable || attempt === this.maxAttempts) {
+          this.logger.error(
+            `Gemini analysis failed on attempt ${attempt}/${this.maxAttempts}: ${errorMessage}`,
+          );
+
           throw new ServiceUnavailableException(
             'AI provider could not complete the analysis.',
           );
@@ -70,11 +87,16 @@ export class GeminiProvider implements AiProvider {
             ? error.retryAfterMs
             : this.defaultRetryDelayMs;
 
+        this.logger.warn(
+          `Gemini request failed on attempt ${attempt}/${this.maxAttempts}: ${errorMessage}. Retrying in ${delayMs}ms.`,
+        );
+
         await this.delay(delayMs);
       }
     }
 
-    // Defensive fallback: the loop always returns or throws.
+    this.logger.error('Gemini analysis exhausted all retry attempts.');
+
     throw new ServiceUnavailableException(
       'AI provider could not complete the analysis.',
     );
@@ -187,7 +209,10 @@ export class GeminiProvider implements AiProvider {
         }
 
         if (error instanceof TypeError) {
-          throw new GeminiRequestError('Gemini network request failed.', true);
+          throw new GeminiRequestError(
+            'Gemini network request failed.',
+            true,
+          );
         }
 
         throw error;

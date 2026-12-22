@@ -13,6 +13,9 @@ interface LeadDetailsProps {
   leadId: string;
   onBack: () => void;
   onLeadUpdated: (lead: Lead) => void;
+  onDelete: (lead: Lead) => void;
+  deleting: boolean;
+  deleteError: string | null;
 }
 
 const LEAD_STATUSES: LeadStatus[] = [
@@ -25,13 +28,19 @@ const LEAD_STATUSES: LeadStatus[] = [
 const ANALYSIS_POLL_INTERVAL = 5000;
 
 function formatDate(value: string): string {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return '—';
+  }
+
   return new Intl.DateTimeFormat('en', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
-  }).format(new Date(value));
+  }).format(date);
 }
 
 function formatLabel(value: string): string {
@@ -42,6 +51,9 @@ export function LeadDetails({
   leadId,
   onBack,
   onLeadUpdated,
+  onDelete,
+  deleting,
+  deleteError,
 }: LeadDetailsProps) {
   const [lead, setLead] = useState<Lead | null>(null);
   const [analyses, setAnalyses] = useState<LeadAnalysis[]>([]);
@@ -92,7 +104,10 @@ export function LeadDetails({
   }, [leadId]);
 
   const refreshDetails = useCallback(async () => {
-    await Promise.all([loadLead(), loadAnalysisHistory()]);
+    await Promise.all([
+      loadLead(),
+      loadAnalysisHistory(),
+    ]);
   }, [loadLead, loadAnalysisHistory]);
 
   // Load initial lead details and analysis history.
@@ -155,7 +170,7 @@ export function LeadDetails({
 
   // Automatically refresh while background AI analysis is pending.
   useEffect(() => {
-    if (!lead || lead.analysisStatus !== 'PENDING') {
+    if (lead?.analysisStatus !== 'PENDING') {
       return;
     }
 
@@ -163,7 +178,6 @@ export function LeadDetails({
     let requestInProgress = false;
 
     const intervalId = window.setInterval(async () => {
-      // Do not start another polling cycle while the previous one is running.
       if (requestInProgress || cancelled) {
         return;
       }
@@ -183,8 +197,7 @@ export function LeadDetails({
           setHistoryError(null);
         }
       } catch {
-        // Keep the existing data and retry during the next polling cycle.
-        // Temporary polling failures should not interrupt the details page.
+        // Retain existing data and retry during the next polling cycle.
       } finally {
         requestInProgress = false;
       }
@@ -194,10 +207,10 @@ export function LeadDetails({
       cancelled = true;
       window.clearInterval(intervalId);
     };
-  }, [lead, leadId]);
+  }, [lead?.analysisStatus, leadId]);
 
   async function handleStatusChange(value: LeadStatus) {
-    if (!lead || value === lead.status || statusUpdating) {
+    if (!lead || value === lead.status || statusUpdating || deleting) {
       return;
     }
 
@@ -225,7 +238,7 @@ export function LeadDetails({
   }
 
   async function handleAnalyze() {
-    if (!lead || analysisSubmitting) {
+    if (!lead || analysisSubmitting || deleting) {
       return;
     }
 
@@ -298,19 +311,38 @@ export function LeadDetails({
           type="button"
           className="button button-secondary"
           onClick={onBack}
+          disabled={deleting}
         >
           Back to dashboard
         </button>
 
-        <button
-          type="button"
-          className="button button-secondary"
-          onClick={() => void refreshDetails()}
-          disabled={loading || historyLoading}
-        >
-          Refresh details
-        </button>
+        <div className="details-actions">
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => void refreshDetails()}
+            disabled={loading || historyLoading || deleting}
+          >
+            Refresh details
+          </button>
+
+          <button
+            type="button"
+            className="button button-secondary table-delete-button"
+            onClick={() => onDelete(lead)}
+            disabled={deleting}
+          >
+            {deleting ? 'Deleting...' : 'Delete Lead'}
+          </button>
+        </div>
       </div>
+
+      {deleteError && (
+        <div className="form-error" role="alert">
+          <strong>Unable to delete lead</strong>
+          <p>{deleteError}</p>
+        </div>
+      )}
 
       {error && (
         <div className="form-error" role="alert">
@@ -354,7 +386,9 @@ export function LeadDetails({
           <div className="details-field">
             <span>AI category</span>
             <strong>
-              {lead.category ? formatLabel(lead.category) : 'Not classified'}
+              {lead.category
+                ? formatLabel(lead.category)
+                : 'Not classified'}
             </strong>
           </div>
 
@@ -389,7 +423,7 @@ export function LeadDetails({
               onChange={(event) =>
                 void handleStatusChange(event.target.value as LeadStatus)
               }
-              disabled={statusUpdating}
+              disabled={statusUpdating || deleting}
             >
               {LEAD_STATUSES.map((status) => (
                 <option key={status} value={status}>
@@ -403,7 +437,11 @@ export function LeadDetails({
             type="button"
             className="button button-primary"
             onClick={() => void handleAnalyze()}
-            disabled={analysisSubmitting || lead.analysisStatus === 'PENDING'}
+            disabled={
+              analysisSubmitting ||
+              lead.analysisStatus === 'PENDING' ||
+              deleting
+            }
           >
             {analysisSubmitting
               ? 'Requesting...'
@@ -431,7 +469,7 @@ export function LeadDetails({
             type="button"
             className="button button-secondary"
             onClick={() => void loadAnalysisHistory()}
-            disabled={historyLoading}
+            disabled={historyLoading || deleting}
           >
             {historyLoading ? 'Loading...' : 'Refresh history'}
           </button>
@@ -445,6 +483,7 @@ export function LeadDetails({
               type="button"
               className="button button-secondary"
               onClick={() => void loadAnalysisHistory()}
+              disabled={deleting}
             >
               Try again
             </button>
